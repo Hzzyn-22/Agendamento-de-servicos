@@ -50,7 +50,7 @@ while true; do
 
   OP=$(whiptail --title "AGENDAPRO TUI — API REST BACK-END (PORTA ${PORT:-3016})" \
     --cancel-button "Sair" \
-    --menu "$RESUMO" 24 78 11 \
+    --menu "$RESUMO" 25 78 12 \
     "1" "Listar Clientes cadastrados (GET /clientes)" \
     "2" "Cadastrar Novo Cliente (POST /clientes)" \
     "3" "Listar Agendamentos (GET /agendamentos)" \
@@ -61,6 +61,8 @@ while true; do
     "8" "Rodar Bateria de Testes Automatizados (testes.sh)" \
     "9" "Dashboard Big Data (Gráfico Bash + Auditoria Log)" \
     "10" "Resetar / Popular Banco (criar_database)" \
+    "11" "Dashboard Big Data: Grafico Python (termgraph)" \
+    "12" "Dashboard Big Data: Endpoint /api/v1/dashboard (JSON)" \
     "0" "Encerrar painel" 3>&1 1>&2 2>&3)
 
   STATUS_SAIDA=$?
@@ -228,6 +230,21 @@ while true; do
       else
         msg "[ERRO] Script não encontrado" "Nenhum arquivo criar_database encontrado em scripts/."
       fi
+      ;;
+
+    11)
+      # [TRANSF] Renderiza o gráfico Python colorido direto no terminal
+      clear
+      ./scripts/grafico_termgraph.sh
+      echo ""
+      read -rp "Pressione [ENTER] para voltar ao painel..."
+      ;;
+
+    12)
+      # [FLUXO] Consulta diretamente o endpoint JSON /api/v1/dashboard no Express
+      API_PORT="${PORT:-3016}"
+      SAIDA_JSON=$(curl -s "http://localhost:${API_PORT}/api/v1/dashboard" | jq . 2>&1)
+      msg "ENDPOINT /api/v1/dashboard (PORTA ${API_PORT})" "$SAIDA_JSON"
       ;;
   esac
 done
