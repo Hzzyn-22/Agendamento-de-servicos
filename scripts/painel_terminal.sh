@@ -30,7 +30,7 @@ while true; do
   N_CONC=$(echo "$AG_JSON" | jq '[.[] | select(.status=="concluido")] | length')
 
   RESUMO="Clientes: $T_CLI  |  Agendamentos: $T_AG (Pend: $N_PEND | Conf: $N_CONF | Conc: $N_CONC)\n\nUse [↑/↓], [Tab] e [Enter]:"
-  OP=$(whiptail --title "AGENDAPRO TUI — API REST (PORTA ${PORT:-3016})" --cancel-button "Sair" --menu "$RESUMO" 25 78 12 \
+  OP=$(whiptail --title "AGENDAPRO TUI — API REST (PORTA ${PORT:-3016})" --cancel-button "Sair" --menu "$RESUMO" 25 78 14 \
     "1" "Listar Clientes cadastrados (GET /clientes)" \
     "2" "Cadastrar Novo Cliente (POST /clientes)" \
     "3" "Listar Agendamentos (GET /agendamentos)" \
@@ -43,6 +43,8 @@ while true; do
     "10" "Resetar / Popular Banco (criar_database)" \
     "11" "Dashboard Big Data: Grafico Python (termgraph)" \
     "12" "Dashboard Big Data: /api/v1/dashboard (JSON)" \
+    "13" "Tabela Cancelamento (Explicação do Cancelamento)" \
+    "14" "Excluir Cliente (DELETE /clientes/:id)" \
     "0" "Encerrar painel" 3>&1 1>&2 2>&3)
   [ $? -ne 0 ] || [ "$OP" = "0" ] && clear && exit 0
   case $OP in
@@ -80,6 +82,14 @@ while true; do
       ITENS=(); while IFS=$'\t' read -r i s d h st; do ITENS+=("$i" "$s ($d $h) [$st]"); done < <(echo "$AG_JSON" | jq -r '.[]|[.id,.servico,.data,.horario,.status]|@tsv')
       AID=$(whiptail --menu "Agendamento:" 18 70 8 "${ITENS[@]}" 3>&1 1>&2 2>&3) || continue
       ST=$(whiptail --menu "Novo status:" 15 55 4 "pendente" "Pendente" "confirmado" "Confirmado" "concluido" "Concluído" "cancelado" "Cancelado" 3>&1 1>&2 2>&3) || continue
+      if [ "$ST" = "cancelado" ]; then
+        MOTIVO=$(whiptail --title "Tabela Cancelamento" --inputbox "Explicação do cancelamento:" 10 65 "Cliente solicitou o cancelamento do corte" 3>&1 1>&2 2>&3) || continue
+        SERV_C=$(echo "$AG_JSON" | jq -r --arg id "$AID" '.[]|select(.id==($id|tonumber))|.servico')
+        DATA_C=$(echo "$AG_JSON" | jq -r --arg id "$AID" '.[]|select(.id==($id|tonumber))|.data')
+        CID_C=$(echo "$AG_JSON" | jq -r --arg id "$AID" '.[]|select(.id==($id|tonumber))|.clienteId')
+        CLI_C=$(echo "$CLI_JSON" | jq -r --arg cid "$CID_C" '.[]|select(.id==($cid|tonumber))|.nome // "Cliente"')
+        curl -s -X POST "$API/cancelamentos" -H "Content-Type: application/json" -d "$(jq -n --arg a "$AID" --arg c "$CLI_C" --arg s "$SERV_C" --arg d "$DATA_C" --arg m "$MOTIVO" '{agendamentoId:($a|tonumber),cliente:$c,servico:$s,data:$d,motivo:$m}')" >/dev/null
+      fi
       R=$(curl -s -w "\n%{http_code}" -X PATCH "$API/agendamentos/$AID" -H "Content-Type: application/json" -d "$(jq -n --arg s "$ST" '{status:$s}')")
       C=$(echo "$R" | tail -n1); B=$(echo "$R" | sed '$d')
       [ "$C" -eq 200 ] && msg "Atualizado ($C)" "$B" || msg "[ERRO] ($C)" "$B"
@@ -94,11 +104,31 @@ while true; do
     8) msg "TESTES" "$(./scripts/testes.sh 2>&1 | sed 's/\x1b\[[0-9;]*m//g')" ;;
     9) msg "GRÁFICO BASH & LOGS" "$(./scripts/grafico_terminal.sh 2>&1)" ;;
     10)
-      OUT=$(node -e 'const fs=require("fs"),p=["./src/data/database.json","./src/database.json","./database.json"].find(fs.existsSync)||"./src/data/database.json";fs.mkdirSync(require("path").dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify({clientes:[{id:1,nome:"Ana Silva",email:"ana@email.com",telefone:"11999991111"},{id:2,nome:"Bruno Costa",email:"bruno@email.com",telefone:"11999992222"},{id:3,nome:"Carla Mendes",email:"carla@email.com",telefone:"11999993333"}],agendamentos:[{id:1,clienteId:1,servico:"Corte",data:"2026-12-10",horario:"09:00",status:"confirmado"},{id:2,clienteId:2,servico:"Barba",data:"2026-12-10",horario:"10:30",status:"pendente"},{id:3,clienteId:3,servico:"Hidratacao",data:"2026-12-11",horario:"14:00",status:"concluido"},{id:4,clienteId:1,servico:"Manicure",data:"2026-12-12",horario:"16:00",status:"cancelado"}]},null,2));console.log("Banco populado em: "+p);' 2>&1)
+      OUT=$(node -e 'const fs=require("fs"),p=["./src/data/database.json","./src/database.json","./database.json"].find(fs.existsSync)||"./src/data/database.json";fs.mkdirSync(require("path").dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify({clientes:[{id:1,nome:"Ana Silva",email:"ana@email.com",telefone:"11999991111"},{id:2,nome:"Bruno Costa",email:"bruno@email.com",telefone:"11999992222"},{id:3,nome:"Carla Mendes",email:"carla@email.com",telefone:"11999993333"}],agendamentos:[{id:1,clienteId:1,servico:"Corte",data:"2026-12-10",horario:"09:00",status:"confirmado"},{id:2,clienteId:2,servico:"Barba",data:"2026-12-10",horario:"10:30",status:"pendente"},{id:3,clienteId:3,servico:"Hidratacao",data:"2026-12-11",horario:"14:00",status:"concluido"},{id:4,clienteId:1,servico:"Corte",data:"2026-12-12",horario:"16:00",status:"cancelado"}],cancelamentos:[{id:1,agendamentoId:4,cliente:"Ana Silva",servico:"Corte",data:"2026-12-12",motivo:"Cliente teve imprevisto pessoal e solicitou o cancelamento do corte"}]},null,2));console.log("Banco populado em: "+p);' 2>&1)
       ./scripts/automacao.sh stop >/dev/null 2>&1; ./scripts/automacao.sh start >/dev/null 2>&1
       msg "BANCO REINICIALIZADO" "$OUT"
       ;;
     11) clear; ./scripts/grafico_termgraph.sh; echo ""; read -rp "Pressione [ENTER] para voltar..." ;;
     12) msg "ENDPOINT /api/v1/dashboard" "$(curl -s "$API/api/v1/dashboard" | jq . 2>&1)" ;;
+    13)
+      # [TRANSF] Exibe a tabela cancelamento com a explicação de cada cancelamento
+      CANC_JSON=$(curl -s "$API/cancelamentos")
+      echo "$CANC_JSON" | jq -e . >/dev/null 2>&1 || CANC_JSON="[]"
+      T_CANC=$(echo "$CANC_JSON" | jq 'length')
+      TABELA=$(echo "$CANC_JSON" | jq -r '(["ID","CLIENTE","SERVICO","DATA","EXPLICACAO DO CANCELAMENTO"] | @tsv), (.[] | [.id, .cliente, .servico, .data, .motivo] | @tsv)' | column -t -s $'\t')
+      [ "$T_CANC" -eq 0 ] && TABELA="Nenhum cancelamento registrado na tabela."
+      msg "TABELA CANCELAMENTO ($T_CANC)" "$TABELA"
+      ;;
+    14)
+      # [FLUXO] Lista clientes dinamicamente e remove o selecionado via DELETE
+      [ "$T_CLI" -eq 0 ] && msg "[ERRO]" "Nenhum cliente cadastrado." && continue
+      ITENS=(); while IFS=$'\t' read -r i n e; do ITENS+=("$i" "$n ($e)"); done < <(echo "$CLI_JSON" | jq -r '.[]|[.id,.nome,.email]|@tsv')
+      CID=$(whiptail --title "Excluir Cliente" --menu "Selecione o cliente para remover:" 18 74 8 "${ITENS[@]}" 3>&1 1>&2 2>&3) || continue
+      if whiptail --title "Confirmar Exclusão" --yesno "Deseja realmente excluir o cliente #$CID?" 10 55; then
+        R=$(curl -s -w "\n%{http_code}" -X DELETE "$API/clientes/$CID")
+        C=$(echo "$R" | tail -n1); B=$(echo "$R" | sed '$d')
+        [ "$C" -eq 200 ] && msg "Cliente Excluído (HTTP $C)" "$B" || msg "[ERRO] Falha ao Excluir (HTTP $C)" "$B"
+      fi
+      ;;
   esac
 done
