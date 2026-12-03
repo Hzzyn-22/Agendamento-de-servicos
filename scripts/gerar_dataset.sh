@@ -1,6 +1,6 @@
 #!/bin/bash
 
-URL_API="http://localhost:3016/agendamentos"
+URL_API="http://localhost:${PORT:-3016}/agendamentos"
 ARQUIVO_CSV="dataset_analitico.csv"
 
 # [FLUXO] Extract: Consome os dados brutos de agendamentos direto da API

@@ -1,9 +1,9 @@
 #!/bin/bash
 
-API="http://localhost:3016"
+API="http://localhost:${PORT:-3016}"
 
 # Tema visual escuro/ciano para as caixas de diálogo do whiptail
-export NEWT_COLORS='
+export NEWT_COLORS="
 root=,blue
 window=,lightgray
 border=black,lightgray
@@ -16,9 +16,9 @@ listbox=black,lightgray
 actlistbox=white,blue
 entry=white,blue
 label=black,lightgray
-'
+"
 
-# [FLUXO] Garante que a API back-end esteja rodando na porta 3016
+# [FLUXO] Garante que a API back-end esteja rodando na porta ${PORT:-3016}
 cd ~/Agendamento-de-servicos || exit 1
 ./scripts/automacao.sh start >/dev/null 2>&1
 
@@ -40,17 +40,17 @@ while true; do
   echo "$AG_JSON" | jq -e . >/dev/null 2>&1 || AG_JSON="[]"
 
   # [TRANSF] Agrega métricas em tempo real via jq para o cabeçalho do painel
-  T_CLI=$(echo "$CLI_JSON" | jq 'length')
+  T_CLI=$(echo "$CLI_JSON" | jq "length")
   T_AG=$(echo "$AG_JSON" | jq 'length')
   N_PEND=$(echo "$AG_JSON" | jq '[.[] | select(.status=="pendente")] | length')
   N_CONF=$(echo "$AG_JSON" | jq '[.[] | select(.status=="confirmado")] | length')
-  N_CONC=$(echo "$AG_JSON" | jq '[.[] | select(.status=="concluido")] | length')
+  N_CONC=$(echo "$AG_JSON" | jq "[.[] | select(.status=="concluido")] | length")
 
   RESUMO="Clientes: $T_CLI  |  Agendamentos: $T_AG (Pendentes: $N_PEND | Confirmados: $N_CONF | Concluídos: $N_CONC)\n\nUse as setas [↑/↓] para navegar, [Tab] para botões e [Enter] para confirmar:"
 
-  OP=$(whiptail --title "AGENDAPRO TUI — API REST BACK-END (PORTA 3016)" \
+  OP=$(whiptail --title "AGENDAPRO TUI — API REST BACK-END (PORTA ${PORT:-3016})" \
     --cancel-button "Sair" \
-    --menu "$RESUMO" 22 78 9 \
+    --menu "$RESUMO" 24 78 11 \
     "1" "Listar Clientes cadastrados (GET /clientes)" \
     "2" "Cadastrar Novo Cliente (POST /clientes)" \
     "3" "Listar Agendamentos (GET /agendamentos)" \
@@ -59,6 +59,8 @@ while true; do
     "6" "Excluir Agendamento (DELETE /agendamentos/:id)" \
     "7" "Executar Pipeline ETL -> Gerar CSV Analítico" \
     "8" "Rodar Bateria de Testes Automatizados (testes.sh)" \
+    "9" "Dashboard Big Data (Gráfico Bash + Auditoria Log)" \
+    "10" "Resetar / Popular Banco (criar_database)" \
     "0" "Encerrar painel" 3>&1 1>&2 2>&3)
 
   STATUS_SAIDA=$?
@@ -70,7 +72,7 @@ while true; do
   case $OP in
     1)
       # [TRANSF] Formata o JSON de clientes em colunas alinhadas para exibição
-      TABELA=$(echo "$CLI_JSON" | jq -r '(["ID","NOME","E-MAIL","TELEFONE"] | @tsv), (.[] | [.id, .nome, .email, (.telefone // "-")] | @tsv)' | column -t -s $'\t')
+      TABELA=$(echo "$CLI_JSON" | jq -r "(["ID","NOME","E-MAIL","TELEFONE"] | @tsv), (.[] | [.id, .nome, .email, (.telefone // "-")] | @tsv)" | column -t -s $'\t')
       [ "$T_CLI" -eq 0 ] && TABELA="Nenhum cliente cadastrado no momento."
       msg "CLIENTES CADASTRADOS ($T_CLI)" "$TABELA"
       ;;
@@ -198,20 +200,34 @@ while true; do
       ;;
 
     7)
-      # [TRANSF] Pipeline ETL: enriquece JSON com nome do cliente e exporta CSV
-      echo "$AG_JSON" | jq -r --argjson clis "$CLI_JSON" '
-        ($clis | map({(.id | tostring): .nome}) | add // {}) as $mapa |
-        (["ID","CLIENTE_ID","CLIENTE","SERVICO","DATA","HORARIO","STATUS"] | @csv),
-        (.[] | [.id, .clienteId, ($mapa[.clienteId | tostring] // "Desconhecido"), .servico, .data, .horario, .status] | @csv)
-      ' > dataset_agendamentos.csv
-      CSV_FORMATADO=$(column -t -s ',' dataset_agendamentos.csv)
-      msg "PIPELINE ETL CONCLUÍDO — dataset_agendamentos.csv" "Arquivo CSV exportado com sucesso ($T_AG registros):\n\n$CSV_FORMATADO"
+      # [FLUXO] Executa o script oficial exportar_dataset.sh do pipeline ETL
+      SAIDA_ETL=$(./scripts/exportar_dataset.sh 2>&1)
+      msg "PIPELINE ETL — dataset_analitico.csv" "$SAIDA_ETL"
       ;;
 
     8)
       # [FLUXO] Executa a suíte de testes Bash e exibe o log na janela
       SAIDA_TESTES=$(./scripts/testes.sh 2>&1 | sed 's/\x1b\[[0-9;]*m//g')
       msg "RESULTADO DOS TESTES AUTOMATIZADOS" "$SAIDA_TESTES"
+      ;;
+
+    9)
+      # [TRANSF] Renderiza o gráfico de barras em Bash puro e auditoria de logs
+      SAIDA_GRAF=$(./scripts/grafico_terminal.sh 2>&1)
+      msg "GRÁFICO DE BARRAS & LOGS (DESAFIO BÔNUS)" "$SAIDA_GRAF"
+      ;;
+
+    10)
+      # [FLUXO] Executa o script criar_database existente e reinicia a API
+      SCRIPT_DB=$(ls scripts/*criar_database* 2>/dev/null | head -n1)
+      if [ -n "$SCRIPT_DB" ]; then
+        SAIDA_DB=$(bash "$SCRIPT_DB" 2>&1)
+        ./scripts/automacao.sh stop >/dev/null 2>&1
+        ./scripts/automacao.sh start >/dev/null 2>&1
+        msg "BANCO REINICIALIZADO ($SCRIPT_DB)" "$SAIDA_DB"
+      else
+        msg "[ERRO] Script não encontrado" "Nenhum arquivo criar_database encontrado em scripts/."
+      fi
       ;;
   esac
 done
