@@ -2,99 +2,55 @@
   "clientes": [
     {
       "id": 1,
-      "nome": "Luis Henrique",
-      "email": "luis.teste@email.com",
-      "telefone": "11999999999"
+      "nome": "Ana Silva",
+      "email": "ana@email.com",
+      "telefone": "11999991111"
     },
     {
       "id": 2,
-      "nome": "Henzo Marcos",
-      "email": "henzo.marcos@teste.com",
-      "telefone": ""
+      "nome": "Bruno Costa",
+      "email": "bruno@email.com",
+      "telefone": "11999992222"
     },
     {
       "id": 3,
-      "nome": "Jean Lucas",
-      "email": "jean.lucas@teste.com",
-      "telefone": ""
-    },
-    {
-      "id": 4,
-      "nome": "Arthur Bargas",
-      "email": "arthur.b@ed.senai.br",
-      "telefone": "1111111111"
-    },
-    {
-      "id": 5,
-      "nome": "Kenzo Masahiro",
-      "email": "kenzo@senai.br",
-      "telefone": ""
+      "nome": "Carla Mendes",
+      "email": "carla@email.com",
+      "telefone": "11999993333"
     }
   ],
   "agendamentos": [
     {
       "id": 1,
       "clienteId": 1,
-      "servico": "Corte de cabelo",
-      "data": "2026-11-10",
-      "horario": "14:00",
-      "status": "cancelado"
+      "servico": "Corte",
+      "data": "2026-12-10",
+      "horario": "09:00",
+      "status": "confirmado"
     },
     {
       "id": 2,
       "clienteId": 2,
-      "servico": "Corte de cabelo",
-      "data": "2026-11-10",
-      "horario": "15:00",
+      "servico": "Barba",
+      "data": "2026-12-10",
+      "horario": "10:30",
       "status": "pendente"
     },
     {
       "id": 3,
       "clienteId": 3,
-      "servico": "Sobrancelha",
-      "data": "2026-11-13",
-      "horario": "14:17",
+      "servico": "Hidratacao",
+      "data": "2026-12-11",
+      "horario": "14:00",
       "status": "concluido"
     },
     {
       "id": 4,
-      "clienteId": 2,
-      "servico": "Pezinho",
-      "data": "2026-11-13",
-      "horario": "15:25",
-      "status": "pendente"
-    },
-    {
-      "id": 5,
-      "clienteId": 4,
-      "servico": "Barba",
-      "data": "2026-11-13",
-      "horario": "17:10",
-      "status": "pendente"
-    },
-    {
-      "id": 6,
-      "clienteId": 5,
-      "servico": "Corte de cabelo",
-      "data": "2026-12-24",
-      "horario": "13:00",
-      "status": "concluido"
-    },
-    {
-      "id": 7,
       "clienteId": 1,
-      "servico": "barba",
-      "data": "2026-11-29",
-      "horario": "14:00",
-      "status": "pendente"
-    },
-    {
-      "id": 8,
-      "clienteId": 2,
-      "servico": "Pezinho",
-      "data": "2026-11-31",
-      "horario": "10:00",
-      "status": "pendente"
+      "servico": "Manicure",
+      "data": "2026-12-12",
+      "horario": "16:00",
+      "status": "cancelado"
     }
   ]
 }
