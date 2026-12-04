@@ -1,150 +1,132 @@
-// [FLUXO] (Azul): Entradas de dados, requisições (req.body, req.query), leitura de arquivos/APIs.
-const path = require('path');
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 
-// [FLUXO] (Azul): Entradas de dados, requisições (req.body, req.query), leitura de arquivos/APIs.
 const app = express();
 const PORT = process.env.PORT || 3016;
 
-// [TRANSF] (Verde): Regras de negócio, filtros (.filter(), .map()), normalização (toUpperCase()), parsing.
+app.use((req, res, next) => { res.header('Access-Control-Allow-Origin', '*'); res.header('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS'); res.header('Access-Control-Allow-Headers', 'Content-Type'); if (req.method === 'OPTIONS') return res.sendStatus(200); next(); });
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
+function getDbPath() {
+  return ['./src/data/database.json', './src/database.json', './database.json'].find(fs.existsSync) || './src/data/database.json';
+}
 
-
-// [FLUXO] (Azul): Entradas de dados, requisições (req.body, req.query), leitura de arquivos/APIs.
-
-// [FLUXO] (Azul): Entradas de dados, requisições (req.body, req.query), leitura de arquivos/APIs.
-
-const clientesRoutes = require('./src/routes/clientes');
-const agendamentosRoutes = require('./src/routes/agendamentos');
-
-// [FLUXO] (Azul): Entradas de dados, requisições (req.body, req.query), leitura de arquivos/APIs.
-
-// [FLUXO] Endpoint analítico do Desafio Bônus para métricas de Big Data
-app.get('/api/v1/dashboard', (req, res) => {
-  try {
-    const fsDash = require('fs');
-    const dbPath = fsDash.existsSync('./src/data/database.json') ? './src/data/database.json' : './database.json';
-    const raw = fsDash.readFileSync(dbPath, 'utf8');
-    const db = JSON.parse(raw);
-    const clientes = db.clientes || [];
-    const agendamentos = db.agendamentos || [];
-
-    // [TRANSF] Agrupa agendamentos por status e calcula totais
-    const contagem = { pendente: 0, confirmado: 0, concluido: 0, cancelado: 0 };
-    agendamentos.forEach(a => {
-      const st = (a.status || 'pendente').toLowerCase();
-      contagem[st] = (contagem[st] || 0) + 1;
-    });
-
-    res.status(200).json({
-      projeto: 'AgendaPro TUI API',
-      timestamp: new Date().toISOString(),
-      totais: { clientes: clientes.length, agendamentos: agendamentos.length },
-      por_status: contagem
-    });
-  } catch (err) {
-    // [ERRO] Retorna HTTP 500 se falhar a leitura ou parsing do banco JSON
-    res.status(500).json({ erro: 'Erro ao processar dashboard', detalhe: err.message });
+function lerBanco() {
+  const p = getDbPath();
+  if (!fs.existsSync(p)) {
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify({ clientes: [], agendamentos: [], cancelamentos: [] }, null, 2));
   }
+  return JSON.parse(fs.readFileSync(p, 'utf8'));
+}
+
+function salvarBanco(db) {
+  fs.writeFileSync(getDbPath(), JSON.stringify(db, null, 2));
+}
+
+app.get('/clientes', (req, res) => {
+  res.json(lerBanco().clientes || []);
 });
 
-app.get('/', (req, res) => {
-    res.status(200).json({
-        mensagem: 'API de Agendamento de Serviços funcionando!',
-        versao: '1.0.0'
-    });
+app.post('/clientes', (req, res) => {
+  const db = lerBanco();
+  db.clientes = db.clientes || [];
+  const novo = { id: db.clientes.length ? Math.max(...db.clientes.map(c => Number(c.id))) + 1 : 1, ...req.body };
+  db.clientes.push(novo);
+  salvarBanco(db);
+  res.status(201).json(novo);
 });
 
-// [FLUXO] (Azul): Entradas de dados, requisições (req.body, req.query), leitura de arquivos/APIs.
-app.use('/clientes', clientesRoutes);
-app.use('/agendamentos', agendamentosRoutes);
-
-//[ERRO] (Vermelho): Validações críticas, exceções (400, 404, 500), pontos de falha ou try/catch.
-
-// [FLUXO] Endpoint analítico do Desafio Bônus para métricas de Big Data
-app.get('/api/v1/dashboard', (req, res) => {
-  try {
-    const fsDash = require('fs');
-    const dbPath = fsDash.existsSync('./src/data/database.json') ? './src/data/database.json' : './database.json';
-    const raw = fsDash.readFileSync(dbPath, 'utf8');
-    const db = JSON.parse(raw);
-    const clientes = db.clientes || [];
-    const agendamentos = db.agendamentos || [];
-
-    // [TRANSF] Agrupa agendamentos por status e calcula totais
-    const contagem = { pendente: 0, confirmado: 0, concluido: 0, cancelado: 0 };
-    agendamentos.forEach(a => {
-      const st = (a.status || 'pendente').toLowerCase();
-      contagem[st] = (contagem[st] || 0) + 1;
-    });
-
-    res.status(200).json({
-      projeto: 'AgendaPro TUI API',
-      timestamp: new Date().toISOString(),
-      totais: { clientes: clientes.length, agendamentos: agendamentos.length },
-      por_status: contagem
-    });
-  } catch (err) {
-    // [ERRO] Retorna HTTP 500 se falhar a leitura ou parsing do banco JSON
-    res.status(500).json({ erro: 'Erro ao processar dashboard', detalhe: err.message });
-  }
-});
-
-
-// [FLUXO] Rotas da tabela cancelamento
-app.get('/cancelamentos', (req, res) => {
-  try {
-    const p = ['./src/data/database.json', './src/database.json', './database.json'].find(fs.existsSync) || './database.json';
-    const db = JSON.parse(fs.readFileSync(p, 'utf8'));
-    res.json(db.cancelamentos || []);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
-});
-app.post('/cancelamentos', (req, res) => {
-  try {
-    const p = ['./src/data/database.json', './src/database.json', './database.json'].find(fs.existsSync) || './database.json';
-    const db = JSON.parse(fs.readFileSync(p, 'utf8'));
-    db.cancelamentos = db.cancelamentos || [];
-    const novo = { id: db.cancelamentos.length + 1, agendamentoId: req.body.agendamentoId || null, cliente: req.body.cliente || '-', servico: req.body.servico || 'Corte', data: req.body.data || new Date().toISOString().slice(0,10), motivo: req.body.motivo || 'Cancelado pelo cliente' };
-    db.cancelamentos.push(novo);
-    fs.writeFileSync(p, JSON.stringify(db, null, 2));
-    res.status(201).json(novo);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
-});
-
-// [FLUXO] Rota para excluir cliente por ID
 app.delete('/clientes/:id', (req, res) => {
-  try {
-    const p = ['./src/data/database.json', './src/database.json', './database.json'].find(fs.existsSync) || './database.json';
-    const db = JSON.parse(fs.readFileSync(p, 'utf8'));
-    const id = Number(req.params.id);
-    const idxCli = (db.clientes || []).findIndex(cli => Number(cli.id) === id);
-    if (idxCli === -1) return res.status(404).json({ erro: 'Cliente não encontrado.' });
-    const removido = db.clientes.splice(idxCli, 1)[0];
-    fs.writeFileSync(p, JSON.stringify(db, null, 2));
-    res.json({ mensagem: 'Cliente removido com sucesso.', cliente: removido });
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  const db = lerBanco();
+  const id = Number(req.params.id);
+  const idx = (db.clientes || []).findIndex(c => Number(c.id) === id);
+  if (idx === -1) return res.status(404).json({ erro: 'Cliente não encontrado.' });
+  const removido = db.clientes.splice(idx, 1)[0];
+  salvarBanco(db);
+  res.json({ mensagem: 'Cliente removido.', cliente: removido });
 });
+
+app.get('/agendamentos', (req, res) => {
+  res.json(lerBanco().agendamentos || []);
+});
+
+app.post('/agendamentos', (req, res) => {
+  const db = lerBanco();
+  db.agendamentos = db.agendamentos || [];
+  const novo = {
+    id: db.agendamentos.length ? Math.max(...db.agendamentos.map(a => Number(a.id))) + 1 : 1,
+    status: 'pendente',
+    ...req.body
+  };
+  db.agendamentos.push(novo);
+  salvarBanco(db);
+  res.status(201).json(novo);
+});
+
+app.patch('/agendamentos/:id', (req, res) => {
+  const db = lerBanco();
+  const id = Number(req.params.id);
+  const ag = (db.agendamentos || []).find(a => Number(a.id) === id);
+  if (!ag) return res.status(404).json({ erro: 'Agendamento não encontrado.' });
+  if (req.body.status) ag.status = req.body.status;
+  if (req.body.motivoCancelamento) ag.motivoCancelamento = req.body.motivoCancelamento;
+  if (req.body.status && req.body.status !== 'cancelado') delete ag.motivoCancelamento;
+  salvarBanco(db);
+  res.json(ag);
+});
+
+app.delete('/agendamentos/:id', (req, res) => {
+  const db = lerBanco();
+  const id = Number(req.params.id);
+  const idx = (db.agendamentos || []).findIndex(a => Number(a.id) === id);
+  if (idx === -1) return res.status(404).json({ erro: 'Agendamento não encontrado.' });
+  const removido = db.agendamentos.splice(idx, 1)[0];
+  salvarBanco(db);
+  res.json({ mensagem: 'Agendamento removido.', agendamento: removido });
+});
+
+app.get('/cancelamentos', (req, res) => {
+  res.json(lerBanco().cancelamentos || []);
+});
+
+app.post('/cancelamentos', (req, res) => {
+  const db = lerBanco();
+  db.cancelamentos = db.cancelamentos || [];
+  const motivo = req.body.motivo || req.body.explicacao || 'Cancelado pelo cliente';
+  const novo = {
+    id: db.cancelamentos.length ? Math.max(...db.cancelamentos.map(c => Number(c.id))) + 1 : 1,
+    agendamentoId: req.body.agendamentoId || null,
+    cliente: req.body.cliente || '-',
+    servico: req.body.servico || 'Serviço',
+    data: req.body.data || new Date().toISOString().slice(0, 10),
+    motivo,
+    explicacao: motivo
+  };
+  db.cancelamentos.push(novo);
+  salvarBanco(db);
+  res.status(201).json(novo);
+});
+
+app.get('/api/v1/dashboard', (req, res) => {
+  const db = lerBanco();
+  const ags = db.agendamentos || [];
+  const por_status = { pendente: 0, confirmado: 0, concluido: 0, cancelado: 0 };
+  ags.forEach(a => {
+    if (por_status[a.status] !== undefined) por_status[a.status]++;
+  });
+  res.json({
+    totais: { clientes: (db.clientes || []).length, agendamentos: ags.length },
+    por_status
+  });
+});
+
 app.use((req, res) => {
-    res.status(404).json({ erro: 'Rota não encontrada' });
+  res.status(404).json({ erro: 'Rota não encontrada' });
 });
-
-//[ERRO] (Vermelho): Validações críticas, exceções (400, 404, 500), pontos de falha ou try/catch.
-app.use((err, req, res, next) => {
-    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-        return res.status(400).json({ erro: 'JSON inválido' });
-    }
-
-// [ERRO] (Vermelho): Validações críticas, exceções (400, 404, 500), pontos de falha ou try/catch.
-    console.error(err);
-    res.status(500).json({ erro: 'Erro interno do servidor' });
-});
-
-// [FLUXO] (Azul): Entradas de dados, requisições (req.body, req.query), leitura de arquivos/APIs.
-
 
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor rodando na porta ${PORT}`);
+  console.log(`Servidor rodando na porta ${PORT}`);
 });
-
-

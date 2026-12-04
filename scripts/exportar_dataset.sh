@@ -1,4 +1,6 @@
 #!/bin/bash
+PORTA_LOG=$(grep -oE 'porta [0-9]+' ~/Agendamento-de-servicos/api.log 2>/dev/null | awk '{print $2}' | tail -n1)
+export PORT="${PORT:-${PORTA_LOG:-3016}}"
 
 # [FLUXO] Definindo endpoints da API na porta 3016 e arquivo CSV de destino
 API_AG="http://localhost:3016/agendamentos"

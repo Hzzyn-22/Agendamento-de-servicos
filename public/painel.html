@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgendaPro Admin — Status &amp; Big Data</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-500 flex items-center justify-center font-bold text-slate-950 text-lg">G</div>
+        <div>
+          <h1 class="font-bold text-lg text-white">AgendaPro <span class="text-cyan-400">Analytics</span></h1>
+          <p class="text-xs text-slate-400">Controle de Status &amp; Gráficos em Tempo Real</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">&larr; Portal de Agendamento</a>
+        <button onclick="atualizarTudo()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition cursor-pointer">Atualizar Dados</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs uppercase text-slate-400">Total Geral</p>
+        <p id="kpi-total" class="text-3xl font-bold text-white mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs uppercase text-amber-400/80">Pendentes</p>
+        <p id="kpi-pendente" class="text-3xl font-bold text-amber-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs uppercase text-cyan-400/80">Confirmados</p>
+        <p id="kpi-confirmado" class="text-3xl font-bold text-cyan-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs uppercase text-emerald-400/80">Concluídos</p>
+        <p id="kpi-concluido" class="text-3xl font-bold text-emerald-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 col-span-2 lg:col-span-1">
+        <p class="text-xs uppercase text-rose-400/80">Cancelados</p>
+        <p id="kpi-cancelado" class="text-3xl font-bold text-rose-400 mt-1">0</p>
+      </div>
+    </section>
+
+    <section class="grid lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <h2 class="text-base font-semibold text-white">Distribuição por Status</h2>
+        <p class="text-xs text-slate-400 mb-4">Dados do endpoint /api/v1/dashboard</p>
+        <div class="relative h-64"><canvas id="graficoStatus"></canvas></div>
+      </div>
+      <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <h2 class="text-base font-semibold text-white">Volume por Tipo de Serviço</h2>
+        <p class="text-xs text-slate-400 mb-4">Demanda consolidada dos agendamentos</p>
+        <div class="relative h-64"><canvas id="graficoServicos"></canvas></div>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+      <h2 class="text-base font-semibold text-white">Ranking de Motivos de Cancelamento</h2>
+      <p class="text-xs text-slate-400 mb-4">Dados consolidados da rota /cancelamentos</p>
+      <div class="relative h-56"><canvas id="graficoMotivos"></canvas></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Alteração Rápida de Status</h2>
+          <p class="text-xs text-slate-400">Clique em Cancelar para escolher o motivo pré-selecionado</p>
+        </div>
+        <select id="filtro-status" onchange="renderizarTabela()" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200">
+          <option value="todos">Todos os status</option>
+          <option value="pendente">Pendentes</option>
+          <option value="confirmado">Confirmados</option>
+          <option value="concluido">Concluídos</option>
+          <option value="cancelado">Cancelados</option>
+        </select>
+      </div>
+
+      <div class="overflow-x-auto mt-4">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+              <th class="py-3 px-3">ID</th>
+              <th class="py-3 px-3">Cliente</th>
+              <th class="py-3 px-3">Serviço</th>
+              <th class="py-3 px-3">Data / Hora</th>
+              <th class="py-3 px-3">Status Atual</th>
+              <th class="py-3 px-3 text-right">Ações Rápidas</th>
+            </tr>
+          </thead>
+          <tbody id="tabela-agendamentos" class="divide-y divide-slate-800/70 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-cancelamento" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-white">Motivo do Cancelamento</h3>
+        <button type="button" onclick="fecharModalCancelamento()" class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
+      </div>
+      <p id="modal-cancel-sub" class="text-xs text-slate-400">Selecione o motivo para registrar o cancelamento.</p>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-medium text-slate-300">Motivo pré-selecionado *</label>
+        <select id="select-motivo-cancelamento" onchange="verificarOutroMotivo()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white">
+          <option value="Imprevisto pessoal do cliente">Imprevisto pessoal do cliente</option>
+          <option value="Conflito de horário / Reagendamento">Conflito de horário / Reagendamento</option>
+          <option value="Cliente não compareceu (No-show)">Cliente não compareceu (No-show)</option>
+          <option value="Indisponibilidade do profissional">Indisponibilidade do profissional</option>
+          <option value="Desistência do serviço">Desistência do serviço</option>
+          <option value="Outro">Outro motivo...</option>
+        </select>
+      </div>
+
+      <div id="box-outro-motivo" class="hidden space-y-1">
+        <label class="block text-xs font-medium text-slate-300">Descreva o motivo</label>
+        <input type="text" id="input-outro-motivo" placeholder="Digite o motivo específico" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="fecharModalCancelamento()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 cursor-pointer">Voltar</button>
+        <button type="button" onclick="confirmarCancelamentoComMotivo()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white cursor-pointer">Confirmar Cancelamento</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-sm font-medium shadow-2xl border"></div>
+
+  <script>
+    let clientes = [];
+    let agendamentos = [];
+    let cancelamentos = [];
+    let chartStatus = null;
+    let chartServicos = null;
+    let chartMotivos = null;
+    let agendamentoParaCancelar = null;
+
+    function notificar(msg, ok = true) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = ok
+        ? 'fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl bg-emerald-950 text-emerald-200 border border-emerald-500/40'
+        : 'fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl bg-rose-950 text-rose-200 border border-rose-500/40';
+      setTimeout(() => t.classList.add('hidden'), 3500);
+    }
+
+    const estilosBadge = {
+      pendente: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+      confirmado: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30',
+      concluido: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+      cancelado: 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+    };
+
+    async function atualizarTudo() {
+      try {
+        const [resCli, resAg, resDash, resCanc] = await Promise.all([
+          fetch('/clientes'),
+          fetch('/agendamentos'),
+          fetch('/api/v1/dashboard'),
+          fetch('/cancelamentos')
+        ]);
+
+        if (!resCli.ok || !resAg.ok || !resDash.ok) {
+          throw new Error(`HTTP ${resCli.status}/${resAg.status}/${resDash.status}`);
+        }
+
+        clientes = await resCli.json();
+        agendamentos = await resAg.json();
+        const dash = await resDash.json();
+        cancelamentos = resCanc.ok ? await resCanc.json() : [];
+
+        const st = dash.por_status || { pendente: 0, confirmado: 0, concluido: 0, cancelado: 0 };
+        document.getElementById('kpi-total').textContent = dash.totais?.agendamentos ?? agendamentos.length;
+        document.getElementById('kpi-pendente').textContent = st.pendente || 0;
+        document.getElementById('kpi-confirmado').textContent = st.confirmado || 0;
+        document.getElementById('kpi-concluido').textContent = st.concluido || 0;
+        document.getElementById('kpi-cancelado').textContent = st.cancelado || 0;
+
+        renderizarGraficos(st);
+        renderizarTabela();
+      } catch (err) {
+        console.error(err);
+        notificar('Erro ao carregar dados da API: ' + err.message, false);
+      }
+    }
+
+    function renderizarGraficos(st) {
+      const ctx1 = document.getElementById('graficoStatus').getContext('2d');
+      if (chartStatus) chartStatus.destroy();
+      chartStatus = new Chart(ctx1, {
+        type: 'doughnut',
+        data: {
+          labels: ['Pendente', 'Confirmado', 'Concluído', 'Cancelado'],
+          datasets: [{
+            data: [st.pendente || 0, st.confirmado || 0, st.concluido || 0, st.cancelado || 0],
+            backgroundColor: ['#fbbf24', '#22d3ee', '#34d399', '#fb7185'],
+            borderColor: '#0f172a',
+            borderWidth: 3
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } } }
+      });
+
+      const contagemServicos = {};
+      agendamentos.forEach(a => {
+        const nome = a.servico || 'Outros';
+        contagemServicos[nome] = (contagemServicos[nome] || 0) + 1;
+      });
+
+      const ctx2 = document.getElementById('graficoServicos').getContext('2d');
+      if (chartServicos) chartServicos.destroy();
+      chartServicos = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(contagemServicos),
+          datasets: [{ label: 'Agendamentos', data: Object.values(contagemServicos), backgroundColor: '#6366f1', borderRadius: 8 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: '#1e293b' } },
+            x: { ticks: { color: '#cbd5e1' }, grid: { display: false } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      const contagemMotivos = {};
+      cancelamentos.forEach(c => {
+        const m = c.motivo || c.explicacao || 'Não informado';
+        contagemMotivos[m] = (contagemMotivos[m] || 0) + 1;
+      });
+
+      const ctx3 = document.getElementById('graficoMotivos').getContext('2d');
+      if (chartMotivos) chartMotivos.destroy();
+      chartMotivos = new Chart(ctx3, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(contagemMotivos),
+          datasets: [{ label: 'Cancelamentos', data: Object.values(contagemMotivos), backgroundColor: '#fb7185', borderRadius: 8 }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { beginAtZero: true, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: '#1e293b' } },
+            y: { ticks: { color: '#cbd5e1' }, grid: { display: false } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function renderizarTabela() {
+      const filtro = document.getElementById('filtro-status').value;
+      const mapaCli = Object.fromEntries(clientes.map(c => [String(c.id), c.nome]));
+      const lista = filtro === 'todos' ? [...agendamentos].reverse() : [...agendamentos].reverse().filter(a => a.status === filtro);
+
+      const tbody = document.getElementById('tabela-agendamentos');
+      if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-slate-500">Nenhum agendamento encontrado.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lista.map(ag => {
+        const badge = estilosBadge[ag.status] || estilosBadge.pendente;
+        const nomeCli = mapaCli[String(ag.clienteId)] || `Cliente #${ag.clienteId}`;
+        const motivoTag = ag.motivoCancelamento ? `<div class="text-[11px] text-rose-300/80 mt-1">Motivo: ${ag.motivoCancelamento}</div>` : '';
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3.5 px-3 font-mono text-xs text-slate-400">#${ag.id}</td>
+            <td class="py-3.5 px-3 font-medium text-white">${nomeCli}</td>
+            <td class="py-3.5 px-3 text-slate-300">${ag.servico}</td>
+            <td class="py-3.5 px-3 text-xs text-slate-400">${ag.data} às ${ag.horario}</td>
+            <td class="py-3.5 px-3">
+              <span class="text-[11px] px-2.5 py-1 rounded-full border font-medium ${badge}">${ag.status}</span>
+              ${motivoTag}
+            </td>
+            <td class="py-3.5 px-3 text-right">
+              <div class="inline-flex flex-wrap justify-end gap-1.5">
+                <button type="button" onclick="mudarStatus(${ag.id}, 'confirmado')" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 text-xs font-medium border border-cyan-500/30 cursor-pointer">Confirmar</button>
+                <button type="button" onclick="mudarStatus(${ag.id}, 'concluido')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 text-xs font-medium border border-emerald-500/30 cursor-pointer">Concluir</button>
+                <button type="button" onclick="abrirModalCancelamento(${ag.id})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-medium border border-rose-500/30 cursor-pointer">Cancelar</button>
+                <button type="button" onclick="mudarStatus(${ag.id}, 'pendente')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 text-xs font-medium border border-amber-500/30 cursor-pointer">Pendente</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function abrirModalCancelamento(id) {
+      agendamentoParaCancelar = agendamentos.find(a => Number(a.id) === Number(id));
+      if (!agendamentoParaCancelar) return;
+      document.getElementById('modal-cancel-sub').textContent = `Agendamento #${id} — ${agendamentoParaCancelar.servico} (${agendamentoParaCancelar.data})`;
+      document.getElementById('select-motivo-cancelamento').selectedIndex = 0;
+      document.getElementById('box-outro-motivo').classList.add('hidden');
+      document.getElementById('input-outro-motivo').value = '';
+      const modal = document.getElementById('modal-cancelamento');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function fecharModalCancelamento() {
+      const modal = document.getElementById('modal-cancelamento');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      agendamentoParaCancelar = null;
+    }
+
+    function verificarOutroMotivo() {
+      const val = document.getElementById('select-motivo-cancelamento').value;
+      document.getElementById('box-outro-motivo').classList.toggle('hidden', val !== 'Outro');
+    }
+
+    async function confirmarCancelamentoComMotivo() {
+      if (!agendamentoParaCancelar) return;
+      const sel = document.getElementById('select-motivo-cancelamento').value;
+      const outro = document.getElementById('input-outro-motivo').value.trim();
+      const motivoFinal = sel === 'Outro' ? (outro || 'Outro motivo não especificado') : sel;
+
+      const mapaCli = Object.fromEntries(clientes.map(c => [String(c.id), c.nome]));
+      const nomeCliente = mapaCli[String(agendamentoParaCancelar.clienteId)] || `Cliente #${agendamentoParaCancelar.clienteId}`;
+
+      try {
+        const resPatch = await fetch(`/agendamentos/${agendamentoParaCancelar.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'cancelado', motivoCancelamento: motivoFinal })
+        });
+
+        await fetch('/cancelamentos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agendamentoId: agendamentoParaCancelar.id,
+            cliente: nomeCliente,
+            servico: agendamentoParaCancelar.servico,
+            data: agendamentoParaCancelar.data,
+            motivo: motivoFinal,
+                explicacao: motivoFinal
+          })
+        });
+
+        if (resPatch.ok) {
+          notificar(`Cancelado (#${agendamentoParaCancelar.id}): ${motivoFinal}`);
+          fecharModalCancelamento();
+          await atualizarTudo();
+        } else {
+          const errData = await resPatch.json().catch(() => ({}));
+          notificar(errData.erro || `Erro HTTP ${resPatch.status} ao cancelar.`, false);
+        }
+      } catch (e) {
+        notificar('Falha de rede ao cancelar agendamento.', false);
+      }
+    }
+
+    async function mudarStatus(id, novoStatus) {
+      try {
+        const res = await fetch(`/agendamentos/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: novoStatus })
+        });
+        if (res.ok) {
+          notificar(`Agendamento #${id} alterado para ${novoStatus}!`);
+          await atualizarTudo();
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          notificar(errData.erro || `Erro HTTP ${res.status} ao atualizar.`, false);
+        }
+      } catch (e) {
+        notificar('Falha de rede ao alterar status.', false);
+      }
+    }
+
+    atualizarTudo();
+  </script>
+</body>
+</html>

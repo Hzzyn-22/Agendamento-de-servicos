@@ -1,5 +1,7 @@
 #!/bin/bash
-API="http://localhost:${PORT:-3016}"
+PORTA_LOG=$(grep -oE 'porta [0-9]+' ~/Agendamento-de-servicos/api.log 2>/dev/null | awk '{print $2}' | tail -n1)
+export PORT="${PORT:-${PORTA_LOG:-3016}}"
+API="http://localhost:${PORT}"
 export NEWT_COLORS="root=,blue
 window=,lightgray
 border=black,lightgray
@@ -14,7 +16,7 @@ entry=white,blue
 label=black,lightgray"
 
 cd ~/Agendamento-de-servicos || exit 1
-./scripts/automacao.sh start >/dev/null 2>&1
+curl -sI "$API/" >/dev/null 2>&1 || ./scripts/abrir_site.sh >/dev/null 2>&1
 command -v whiptail >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || { echo "[ERRO] Instale whiptail e jq."; exit 1; }
 msg() { whiptail --title "$1" --scrolltext --msgbox "$2" 20 78; }
 while true; do

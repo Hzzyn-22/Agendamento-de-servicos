@@ -17,6 +17,18 @@
       "nome": "Carla Mendes",
       "email": "carla@email.com",
       "telefone": "11999993333"
+    },
+    {
+      "id": 4,
+      "nome": "Kenzo Masahiro Farias Tsumura",
+      "email": "tsumurakenzo@gmail.com",
+      "telefone": "11976543221"
+    },
+    {
+      "id": 5,
+      "nome": "Jean Lucas",
+      "email": "jean@edu.senai.br",
+      "telefone": "(11) 99999-9999"
     }
   ],
   "agendamentos": [
@@ -50,7 +62,27 @@
       "servico": "Manicure",
       "data": "2026-12-12",
       "horario": "16:00",
+      "status": "cancelado",
+      "motivoCancelamento": "Indisponibilidade do profissional"
+    },
+    {
+      "id": 5,
+      "clienteId": 5,
+      "servico": "Corte de Cabelo",
+      "data": "2026-12-03",
+      "horario": "10:00",
       "status": "cancelado"
+    }
+  ],
+  "cancelamentos": [
+    {
+      "id": 1,
+      "agendamentoId": 4,
+      "cliente": "Ana Silva",
+      "servico": "Manicure",
+      "data": "2026-12-12",
+      "motivo": "Indisponibilidade do profissional",
+      "explicacao": "Indisponibilidade do profissional"
     }
   ]
 }

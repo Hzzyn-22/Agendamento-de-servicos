@@ -1,4 +1,6 @@
 #!/bin/bash
+PORTA_LOG=$(grep -oE 'porta [0-9]+' ~/Agendamento-de-servicos/api.log 2>/dev/null | awk '{print $2}' | tail -n1)
+export PORT="${PORT:-${PORTA_LOG:-3016}}"
 export PATH="$HOME/.local/bin:$PATH"
 
 # [FLUXO] Consome o endpoint /api/v1/dashboard (porta 3016 ou PORT)
